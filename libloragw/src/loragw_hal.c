@@ -227,6 +227,7 @@ int32_t lgw_bw_getval(int x) {
         case BW_500KHZ: return 500000;
         case BW_250KHZ: return 250000;
         case BW_125KHZ: return 125000;
+        case BW_62K5HZ: return  62500;
         default: return -1;
     }
 }
@@ -960,7 +961,7 @@ int lgw_start(void) {
         printf("ERROR: failed to configure SX1302 LoRa modem correlators\n");
         return LGW_HAL_ERROR;
     }
-    err = sx1302_lora_modem_configure(CONTEXT_RF_CHAIN[0].freq_hz);
+    err = sx1302_lora_modem_configure(CONTEXT_RF_CHAIN[0].freq_hz, CONTEXT_IF_CHAIN->bandwidth);
     if (err != LGW_REG_SUCCESS) {
         printf("ERROR: failed to configure SX1302 LoRa modems\n");
         return LGW_HAL_ERROR;
@@ -997,7 +998,7 @@ int lgw_start(void) {
     }
 
     /* enable demodulators - to be done before starting AGC/ARB */
-    err = sx1302_modem_enable();
+    err = sx1302_modem_enable(0b00001111);
     if (err != LGW_REG_SUCCESS) {
         printf("ERROR: failed to enable SX1302 modems\n");
         return LGW_HAL_ERROR;

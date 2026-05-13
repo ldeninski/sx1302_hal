@@ -172,6 +172,7 @@ int rx_buffer_fetch(rx_buffer_t * self) {
             return rx_buffer_del(self);
         }
 
+        // !! this is NOT related to LoRa probably - it is internal to semtech's implementation
         /* Sanity check: is there a syncword at 0 ? If not, move to the first syncword found */
         idx = 0;
         while (idx <= (self->buffer_size - 2)) {
