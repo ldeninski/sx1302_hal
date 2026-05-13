@@ -48,7 +48,7 @@ License: Revised BSD License, see LICENSE.TXT file include in the project
 /* -------------------------------------------------------------------------- */
 /* --- PRIVATE CONSTANTS ---------------------------------------------------- */
 
-#define DEFAULT_FREQ_HZ     868500000U
+#define DEFAULT_FREQ_HZ     869618000U
 
 /* -------------------------------------------------------------------------- */
 /* --- PRIVATE VARIABLES ---------------------------------------------------- */
@@ -282,7 +282,7 @@ int main(int argc, char **argv)
 
     /* Configure the gateway */
     memset( &boardconf, 0, sizeof boardconf);
-    boardconf.lorawan_public = true;
+    boardconf.lorawan_public = false;
     boardconf.clksrc = clocksource;
     boardconf.full_duplex = full_duplex;
     boardconf.com_type = com_type;
@@ -307,7 +307,7 @@ int main(int argc, char **argv)
     }
 
     memset( &rfconf, 0, sizeof rfconf);
-    rfconf.enable = true;
+    rfconf.enable = false;
     rfconf.freq_hz = fb;
     rfconf.type = radio_type;
     rfconf.rssi_offset = rssi_offset;
@@ -328,11 +328,12 @@ int main(int argc, char **argv)
         } else if (channel_mode == 1) {
             ifconf.rf_chain = channel_rfchain_mode1[i];
             ifconf.freq_hz = channel_if_mode1[i];
+            ifconf.bandwidth = BW_62K5HZ;
         } else {
             printf("ERROR: channel mode not supported\n");
             return EXIT_FAILURE;
         }
-        ifconf.datarate = DR_LORA_SF7;
+        ifconf.datarate = DR_LORA_SF8;
         if (lgw_rxif_setconf(i, &ifconf) != LGW_HAL_SUCCESS) {
             printf("ERROR: failed to configure rxif %d\n", i);
             return EXIT_FAILURE;
@@ -340,11 +341,12 @@ int main(int argc, char **argv)
     }
 
     /* set configuration for LoRa Service channel */
+
     memset(&ifconf, 0, sizeof(ifconf));
     ifconf.rf_chain = channel_rfchain_mode0[i];
     ifconf.freq_hz = channel_if_mode0[i];
-    ifconf.datarate = DR_LORA_SF7;
-    ifconf.bandwidth = BW_250KHZ;
+    ifconf.datarate = DR_LORA_SF8;
+    ifconf.bandwidth = BW_62K5HZ;
     if (lgw_rxif_setconf(8, &ifconf) != LGW_HAL_SUCCESS) {
         printf("ERROR: failed to configure rxif for LoRa service channel\n");
         return EXIT_FAILURE;
@@ -375,6 +377,16 @@ int main(int argc, char **argv)
             printf("ERROR: failed to start the gateway\n");
             return EXIT_FAILURE;
         }
+
+        /* Read BW */
+        int32_t val;
+        x = lgw_reg_r(SX1302_REG_RX_TOP_DC_NOTCH_CFG2_BW, &val);
+        if (x != LGW_REG_SUCCESS) {
+            printf("ERROR (%d): failed to read SX1302_REG_RX_TOP_DC_NOTCH_CFG2_BW\n", __LINE__);
+            return EXIT_FAILURE;
+        }
+
+        printf("SX1302_REG_RX_TOP_DC_NOTCH_CFG2_BW = %d\n", val);
 
         /* Loop until we have enough packets with CRC OK */
         printf("Waiting for packets...\n");

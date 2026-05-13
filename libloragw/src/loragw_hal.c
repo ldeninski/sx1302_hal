@@ -136,7 +136,7 @@ static lgw_context_t lgw_context = {
         .enable = 0,    /* not used, handled by if_chain_cfg */
         .rf_chain = 0,  /* not used, handled by if_chain_cfg */
         .freq_hz = 0,   /* not used, handled by if_chain_cfg */
-        .bandwidth = BW_250KHZ,
+        .bandwidth = BW_62K5HZ,
         .datarate = DR_LORA_SF7,
         .implicit_hdr = false,
         .implicit_payload_length = 0,
@@ -147,7 +147,7 @@ static lgw_context_t lgw_context = {
         .enable = 0,    /* not used, handled by if_chain_cfg */
         .rf_chain = 0,  /* not used, handled by if_chain_cfg */
         .freq_hz = 0,   /* not used, handled by if_chain_cfg */
-        .bandwidth = BW_125KHZ,
+        .bandwidth = BW_62K5HZ,
         .datarate = 50000,
         .sync_word_size = 3,
         .sync_word = 0xC194C1
@@ -227,6 +227,7 @@ int32_t lgw_bw_getval(int x) {
         case BW_500KHZ: return 500000;
         case BW_250KHZ: return 250000;
         case BW_125KHZ: return 125000;
+        case BW_62K5HZ: return 62500;
         default: return -1;
     }
 }

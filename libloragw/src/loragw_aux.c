@@ -113,6 +113,9 @@ uint32_t lora_packet_time_on_air(const uint8_t bw, const uint8_t sf, const uint8
 
     /* Get bandwidth 125KHz divider*/
     switch (bw) {
+        case BW_62K5HZ:
+            bw_pow = 1;
+            break;
         case BW_125KHZ:
             bw_pow = 1;
             break;

@@ -77,6 +77,7 @@ License: Revised BSD License, see LICENSE.TXT file include in the project
 #define RSSI_FSK_POLY_2         0.007129
 #define RSSI_FSK_POLY_3         -0.000026
 
+#define FREQ_OFFSET_LSB_62K5HZ  0.059604645f     /* 62500 * 32 / 2^6 / 2^19 */
 #define FREQ_OFFSET_LSB_125KHZ  0.11920929f     /* 125000 * 32 / 2^6 / 2^19 */
 #define FREQ_OFFSET_LSB_250KHZ  0.238418579f    /* 250000 * 32 / 2^6 / 2^19 */
 #define FREQ_OFFSET_LSB_500KHZ  0.476837158f    /* 500000 * 32 / 2^6 / 2^19 */
@@ -971,7 +972,7 @@ int sx1302_lora_modem_configure(uint32_t radio_freq_hz) {
     err |= lgw_reg_w(SX1302_REG_RX_TOP_TXRX_CFG6_PREAMBLE_SYMB_NB, 10); /* LSB */
 
     /* Freq2TimeDrift computation */
-    if (calculate_freq_to_time_drift(radio_freq_hz, BW_125KHZ, &mantissa, &exponent) != 0) {
+    if (calculate_freq_to_time_drift(radio_freq_hz, BW_62K5HZ, &mantissa, &exponent) != 0) {
         printf("ERROR: failed to calculate frequency to time drift for LoRa modem\n");
         return LGW_REG_ERROR;
     }
@@ -2053,6 +2054,9 @@ int sx1302_parse(lgw_context_t * context, struct lgw_pkt_rx_s * p) {
 
         /* Get frequency offset in Hz depending on bandwidth */
         switch (p->bandwidth) {
+            case BW_62K5HZ:
+                p->freq_offset = (int32_t)((float)(pkt.frequency_offset_error) * FREQ_OFFSET_LSB_62K5HZ);
+                break;
             case BW_125KHZ:
                 p->freq_offset = (int32_t)((float)(pkt.frequency_offset_error) * FREQ_OFFSET_LSB_125KHZ);
                 break;
