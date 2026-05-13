@@ -215,7 +215,7 @@ int sx1302_lora_syncword(bool public, uint8_t lora_service_sf);
 @param radio_freq_hz    The center frequency of the RF chain (0 or 1)
 @return LGW_REG_SUCCESS if success, LGW_REG_ERROR otherwise
 */
-int sx1302_lora_modem_configure(uint32_t radio_freq_hz);
+int sx1302_lora_modem_configure(uint32_t radio_freq_hz, uint8_t bw);
 
 /**
 @brief Configure the LoRa single-SF modem
@@ -234,10 +234,10 @@ int sx1302_fsk_configure(struct lgw_conf_rxif_s * cfg);
 
 /**
 @brief Enable the modems
-@param N/A
+@param modem_mask a mask for modems to enable - order is multi-SF|service|FSK|global_RX
 @return LGW_REG_SUCCESS if success, LGW_REG_ERROR otherwise
 */
-int sx1302_modem_enable(void);
+int sx1302_modem_enable(uint8_t modem_mask);
 
 /**
 @brief Enable/Disable the GPS to allow PPS trigger and counter sampling

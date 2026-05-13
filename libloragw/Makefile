@@ -28,6 +28,7 @@ all: 	libloragw.a \
 		test_loragw_reg \
 		test_loragw_hal_tx \
 		test_loragw_hal_rx \
+		test_loragw_hal_rx_nb \
 		test_loragw_cal_sx125x \
 		test_loragw_capture_ram \
 		test_loragw_com_sx1250 \
@@ -145,6 +146,9 @@ test_loragw_hal_tx: tst/test_loragw_hal_tx.c libloragw.a
 	$(CC) $(CFLAGS) -L. -L../libtools $< -o $@ $(LIBS)
 
 test_loragw_hal_rx: tst/test_loragw_hal_rx.c libloragw.a
+	$(CC) $(CFLAGS) -L. -L../libtools $< -o $@ $(LIBS)
+
+test_loragw_hal_rx_nb: tst/test_loragw_hal_rx_nb.c libloragw.a
 	$(CC) $(CFLAGS) -L. -L../libtools $< -o $@ $(LIBS)
 
 test_loragw_capture_ram: tst/test_loragw_capture_ram.c libloragw.a

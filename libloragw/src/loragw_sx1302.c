@@ -77,6 +77,7 @@ License: Revised BSD License, see LICENSE.TXT file include in the project
 #define RSSI_FSK_POLY_2         0.007129
 #define RSSI_FSK_POLY_3         -0.000026
 
+#define FREQ_OFFSET_LSB_62K5HZ  0.059604645f    /*  62500 * 32 / 2^6 / 2^19 */
 #define FREQ_OFFSET_LSB_125KHZ  0.11920929f     /* 125000 * 32 / 2^6 / 2^19 */
 #define FREQ_OFFSET_LSB_250KHZ  0.238418579f    /* 250000 * 32 / 2^6 / 2^19 */
 #define FREQ_OFFSET_LSB_500KHZ  0.476837158f    /* 500000 * 32 / 2^6 / 2^19 */
@@ -880,7 +881,7 @@ int sx1302_lora_service_correlator_configure(struct lgw_conf_rxif_s * cfg) {
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-int sx1302_lora_modem_configure(uint32_t radio_freq_hz) {
+int sx1302_lora_modem_configure(uint32_t radio_freq_hz, uint8_t bw) {
     uint16_t mantissa = 0;
     uint8_t exponent = 0;
     int err = LGW_REG_SUCCESS;
@@ -907,6 +908,8 @@ int sx1302_lora_modem_configure(uint32_t radio_freq_hz) {
     err |= lgw_reg_w(SX1302_REG_ARB_MCU_CHANNEL_SYNC_OFFSET_01_CHANNEL_1_OFFSET, 5);
     err |= lgw_reg_w(SX1302_REG_ARB_MCU_CHANNEL_SYNC_OFFSET_23_CHANNEL_2_OFFSET, 9);
     err |= lgw_reg_w(SX1302_REG_ARB_MCU_CHANNEL_SYNC_OFFSET_23_CHANNEL_3_OFFSET, 13);
+
+    // !!posibly DSP#2 configuration bellow
     err |= lgw_reg_w(SX1302_REG_ARB_MCU_CHANNEL_SYNC_OFFSET_45_CHANNEL_4_OFFSET, 1);
     err |= lgw_reg_w(SX1302_REG_ARB_MCU_CHANNEL_SYNC_OFFSET_45_CHANNEL_5_OFFSET, 5);
     err |= lgw_reg_w(SX1302_REG_ARB_MCU_CHANNEL_SYNC_OFFSET_67_CHANNEL_6_OFFSET, 9);
@@ -971,7 +974,7 @@ int sx1302_lora_modem_configure(uint32_t radio_freq_hz) {
     err |= lgw_reg_w(SX1302_REG_RX_TOP_TXRX_CFG6_PREAMBLE_SYMB_NB, 10); /* LSB */
 
     /* Freq2TimeDrift computation */
-    if (calculate_freq_to_time_drift(radio_freq_hz, BW_125KHZ, &mantissa, &exponent) != 0) {
+    if (calculate_freq_to_time_drift(radio_freq_hz, bw, &mantissa, &exponent) != 0) {
         printf("ERROR: failed to calculate frequency to time drift for LoRa modem\n");
         return LGW_REG_ERROR;
     }
@@ -1022,6 +1025,9 @@ int sx1302_lora_service_modem_configure(struct lgw_conf_rxif_s * cfg, uint32_t r
         case DR_LORA_SF12:
             err |= lgw_reg_w(SX1302_REG_RX_TOP_LORA_SERVICE_FSK_FINE_TIMING1_GAIN_P_PREAMB, 0x07);
             switch (cfg->bandwidth) {
+                case BW_62K5HZ:
+                    err |= lgw_reg_w(SX1302_REG_RX_TOP_LORA_SERVICE_FSK_FINE_TIMING2_GAIN_I_EN, 0x00);
+                    break;
                 case BW_125KHZ:
                     err |= lgw_reg_w(SX1302_REG_RX_TOP_LORA_SERVICE_FSK_FINE_TIMING2_GAIN_I_EN, 0x01);
                     break;
@@ -1088,20 +1094,28 @@ int sx1302_lora_service_modem_configure(struct lgw_conf_rxif_s * cfg, uint32_t r
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-int sx1302_modem_enable(void) {
+int sx1302_modem_enable(uint8_t modem_mask) {
     int err = LGW_REG_SUCCESS;
 
-    /* Enable LoRa multi-SF modems */
-    err |= lgw_reg_w(SX1302_REG_COMMON_GEN_CONCENTRATOR_MODEM_ENABLE, 0x01);
+    if ((modem_mask >> 3) & 0b00000001) {
+        /* Enable LoRa multi-SF modems */
+        err |= lgw_reg_w(SX1302_REG_COMMON_GEN_CONCENTRATOR_MODEM_ENABLE, 0x01);
+    }
 
-    /* Enable LoRa service modem */
-    err |= lgw_reg_w(SX1302_REG_COMMON_GEN_MBWSSF_MODEM_ENABLE, 0x01);
+    if ((modem_mask >> 2) & 0b00000001) {
+        /* Enable LoRa service modem */
+        err |= lgw_reg_w(SX1302_REG_COMMON_GEN_MBWSSF_MODEM_ENABLE, 0x01);
+    }
 
-    /* Enable FSK modem */
-    err |= lgw_reg_w(SX1302_REG_COMMON_GEN_FSK_MODEM_ENABLE, 0x01);
+    if ((modem_mask >> 1) & 0b00000001) {
+        /* Enable FSK modem */
+        err |= lgw_reg_w(SX1302_REG_COMMON_GEN_FSK_MODEM_ENABLE, 0x01);
+    }
 
-    /* Enable RX */
-    err |= lgw_reg_w(SX1302_REG_COMMON_GEN_GLOBAL_EN, 0x01);
+    if ((modem_mask >> 0) & 0b00000001) {
+        /* Enable RX */
+        err |= lgw_reg_w(SX1302_REG_COMMON_GEN_GLOBAL_EN, 0x01);
+    }
 
     return err;
 }
@@ -2053,6 +2067,9 @@ int sx1302_parse(lgw_context_t * context, struct lgw_pkt_rx_s * p) {
 
         /* Get frequency offset in Hz depending on bandwidth */
         switch (p->bandwidth) {
+            case BW_62K5HZ:
+                p->freq_offset = (int32_t)((float)(pkt.frequency_offset_error) * FREQ_OFFSET_LSB_62K5HZ);
+                break;
             case BW_125KHZ:
                 p->freq_offset = (int32_t)((float)(pkt.frequency_offset_error) * FREQ_OFFSET_LSB_125KHZ);
                 break;
@@ -2222,7 +2239,9 @@ int sx1302_tx_set_start_delay(uint8_t rf_chain, lgw_radio_type_t radio_type, uin
     /* Adjust with radio type and bandwidth */
     switch (radio_type) {
         case LGW_RADIO_TYPE_SX1250:
-            if (bandwidth == BW_125KHZ) {
+            if (bandwidth == BW_62K5HZ) {
+                radio_bw_delay = 19;
+            } else if (bandwidth == BW_125KHZ) {
                 radio_bw_delay = 19;
             } else if (bandwidth == BW_250KHZ) {
                 radio_bw_delay = 24;
@@ -2236,7 +2255,9 @@ int sx1302_tx_set_start_delay(uint8_t rf_chain, lgw_radio_type_t radio_type, uin
         case LGW_RADIO_TYPE_SX1255:
         case LGW_RADIO_TYPE_SX1257:
             radio_bw_delay = 3*32 + 4;
-            if (bandwidth == BW_125KHZ) {
+            if (bandwidth == BW_62K5HZ) {
+                radio_bw_delay += 0;
+            } else if (bandwidth == BW_125KHZ) {
                 radio_bw_delay += 0;
             } else if (bandwidth == BW_250KHZ) {
                 radio_bw_delay += 6;
